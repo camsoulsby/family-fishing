@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Fishing 🎣</title>
+<style>
+  :root{
+    --bg1:#bdecff; --bg2:#e9fbe7;
+    --panel:#ffffff; --ink:#234; --accent:#2aa6e0; --accent2:#1d8a4f;
+    --good:#ffd54a; --danger:#ef6b6b; --soft:#f2f8fb;
+    --rad:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:"Baloo 2",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    min-height:100vh; overflow-x:hidden;
+  }
+  .screen{display:none; max-width:760px; margin:0 auto; padding:16px;}
+  .screen.active{display:block;}
+  h1,h2,h3{margin:.2em 0;}
+  h1{font-size:2.2rem; letter-spacing:.5px;}
+  .panel{background:var(--panel); border-radius:var(--rad); padding:18px; box-shadow:0 8px 24px rgba(40,90,120,.15); margin-bottom:14px;}
+  button{
+    font-family:inherit; font-weight:700; font-size:1rem; cursor:pointer;
+    border:none; border-radius:14px; padding:12px 18px; color:#fff;
+    background:var(--accent); box-shadow:0 4px 0 #1d86bb; transition:transform .05s, box-shadow .05s;
+    touch-action:manipulation;
+  }
+  button:active{transform:translateY(3px); box-shadow:0 1px 0 #1d86bb;}
+  button.secondary{background:#88b5c8; box-shadow:0 4px 0 #6f99ab;}
+  button.green{background:var(--accent2); box-shadow:0 4px 0 #156938;}
+  button.danger{background:var(--danger); box-shadow:0 4px 0 #c14d4d;}
+  button.ghost{background:transparent; color:var(--ink); box-shadow:none; border:2px solid #bcd; }
+  button:disabled{opacity:.5; box-shadow:none; cursor:not-allowed;}
+  input[type=text]{
+    font-family:inherit; font-size:1.05rem; padding:11px 13px; border-radius:12px;
+    border:2px solid #cfe6f2; width:100%; background:var(--soft);
+  }
+  input[type=text]:focus{outline:none; border-color:var(--accent);}
+  .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  .center{text-align:center;}
+  .muted{color:#789; font-size:.92rem;}
+  .pill{display:inline-block; background:var(--soft); border-radius:999px; padding:4px 12px; font-weight:700; font-size:.85rem;}
+
+  /* Setup */
+  .player-input-row{display:flex; gap:8px; align-items:center; margin:8px 0;}
+  .player-input-row .num{width:30px; font-weight:800; color:var(--accent);}
+  .player-input-row button{padding:8px 12px;}
+
+  /* Game header */
+  .game-top{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;}
+  .turn-name{font-size:1.4rem; font-weight:800;}
+  .timer{font-size:1.4rem; font-weight:800; background:#fff; border-radius:12px; padding:4px 14px; box-shadow:0 3px 0 #cfe2ec;}
+  .timer.low{color:var(--danger);}
+
+  /* Canvas */
+  .lake-wrap{position:relative; border-radius:var(--rad); overflow:hidden; box-shadow:0 8px 24px rgba(40,90,120,.2);}
+  #lake{display:block; width:100%; height:auto; background:#2e7fb0;}
+  .overlay-msg{
+    position:absolute; left:50%; top:42%; transform:translate(-50%,-50%);
+    background:rgba(255,255,255,.92); padding:10px 20px; border-radius:14px;
+    font-weight:800; font-size:1.2rem; pointer-events:none; opacity:0; transition:opacity .25s;
+    text-align:center; max-width:80%;
+  }
+  .overlay-msg.show{opacity:1;}
+  .flash{position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none;}
+  .flash.go{animation:flash .5s ease-out;}
+  @keyframes flash{0%{opacity:0}10%{opacity:.95}100%{opacity:0}}
+
+  /* Power meter */
+  .power-wrap{margin:12px 0 6px;}
+  .power-label{font-weight:700; margin-bottom:4px;}
+  .power-bar{height:22px; background:var(--soft); border-radius:999px; overflow:hidden; border:2px solid #cfe6f2;}
+  .power-fill{height:100%; width:0%; background:linear-gradient(90deg,#7ed957,#ffd54a,#ef6b6b); transition:width .03s linear;}
+
+  /* Controls */
+  .controls{display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;}
+  .controls button{min-width:64px; font-size:1.3rem; padding:16px;}
+  .cast-btn{min-width:160px !important; background:var(--accent2); box-shadow:0 4px 0 #156938;}
+  .instructions{font-size:.9rem; color:#567; text-align:center; margin-top:10px;}
+
+  /* Fish card */
+  .fish-card{
+    background:linear-gradient(160deg,#fff,#f3fbff); border-radius:16px; padding:12px;
+    box-shadow:0 6px 18px rgba(40,90,120,.18); text-align:center; position:relative;
+    border:3px solid #e7f3fa;
+  }
+  .photo-frame{
+    position:relative; height:170px; border-radius:12px; overflow:hidden;
+    background:radial-gradient(circle at 50% 40%, #cdeffb, #9fd9f0);
+    display:flex; align-items:center; justify-content:center; margin-bottom:8px;
+    border:4px solid #fff; box-shadow:inset 0 0 0 2px #cfe6f2;
+  }
+  .photo-frame svg{overflow:visible;}
+  .fish-name{font-weight:800; font-size:1.05rem;}
+  .fish-meta{font-size:.85rem; color:#567;}
+  .fish-caption{font-style:italic; color:#789; font-size:.82rem; margin-top:4px;}
+  .rarity{display:inline-block; padding:2px 10px; border-radius:999px; font-size:.78rem; font-weight:800; color:#fff;}
+  .rarity.Common{background:#69b06f;} .rarity.Uncommon{background:#3f9ad6;}
+  .rarity.Rare{background:#8a63d6;} .rarity.Epic{background:#e0a020;} .rarity.Legendary{background:linear-gradient(90deg,#ff5e7e,#ffd34e,#5ee0a0,#5ec8ff,#b06bff);}
+
+  /* Trophy grid */
+  .trophy-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;}
+  .tabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .tabs button{padding:8px 14px; font-size:.92rem;}
+  .tabs button.active{background:var(--accent2); box-shadow:0 4px 0 #156938;}
+
+  .stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;}
+  .stat{background:var(--soft); border-radius:12px; padding:10px; font-size:.9rem;}
+  .stat b{display:block; font-size:1.05rem; color:var(--ink);}
+
+  /* Sparkles for legendary */
+  .sparkle{position:absolute; font-size:1.4rem; pointer-events:none; animation:spark 1.2s ease-out forwards;}
+  @keyframes spark{0%{transform:scale(0) translateY(0); opacity:1}100%{transform:scale(1.4) translateY(-40px); opacity:0}}
+
+  /* big sequence modal */
+  .seq{
+    position:fixed; inset:0; background:rgba(20,40,55,.55); display:none; z-index:50;
+    align-items:center; justify-content:center; padding:16px;
+  }
+  .seq.active{display:flex;}
+  .seq-card{background:#fff; border-radius:22px; padding:20px; max-width:420px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.3); position:relative; overflow:hidden;}
+  .seq-title{font-size:1.5rem; font-weight:800; margin:6px 0;}
+  .seq-sub{color:#567; margin-bottom:10px;}
+  .doctor-row{display:flex; gap:10px; justify-content:center; align-items:center; font-size:2.2rem; margin:10px 0;}
+  .heart{animation:float 1.4s ease-in-out infinite;}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .release-fish{transition:transform 1.4s ease-in, opacity 1.4s ease-in;}
+
+  .footer-btns{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
+  .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .hidden{display:none !important;}
+  @media (max-width:480px){
+    h1{font-size:1.8rem;}
+    .controls button{min-width:56px; padding:14px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= SETUP ================= -->
+<section id="screen-setup" class="screen active">
+  <div class="center">
+    <h1>🎣 Fishing</h1>
+    <p class="muted">A gentle catch-photo-and-release game. Pass &amp; play, 1–6 friends.</p>
+  </div>
+  <div class="panel">
+    <h3>Who's fishing today?</h3>
+    <div id="player-inputs"></div>
+    <div class="row" style="margin-top:10px;">
+      <button id="add-player" class="secondary">+ Add player</button>
+      <span class="muted" id="player-count-hint"></span>
+    </div>
+  </div>
+  <div class="center">
+    <button id="start-btn" class="green" style="font-size:1.2rem; padding:14px 30px;">Start Fishing!</button>
+  </div>
+  <div class="center" style="margin-top:10px;">
+    <button id="reset-all" class="ghost">Reset saved trophies</button>
+  </div>
+  <p class="instructions">← / → to aim · hold ↑ to charge · release ↑ to cast. Aim for the dark swirly water — that's where the fish like to hang out.</p>
+</section>
+
+<!-- ================= GAME ================= -->
+<section id="screen-game" class="screen">
+  <div class="game-top">
+    <div class="turn-name"><span id="turn-player">Player</span>'s Turn 🎣</div>
+    <div class="timer" id="timer">2:00</div>
+  </div>
+
+  <div class="lake-wrap">
+    <canvas id="lake" width="720" height="460"></canvas>
+    <div class="overlay-msg" id="lake-msg"></div>
+    <div class="flash" id="lake-flash"></div>
+  </div>
+
+  <div class="power-wrap">
+    <div class="power-label">Power: <span id="power-pct">0%</span></div>
+    <div class="power-bar"><div class="power-fill" id="power-fill"></div></div>
+  </div>
+
+  <div class="controls">
+    <button id="aim-left">←</button>
+    <button id="cast-btn" class="cast-btn">Hold to charge ↑</button>
+    <button id="aim-right">→</button>
+  </div>
+  <p class="instructions">Keyboard: ← / → aim · hold ↑ to build power · release to cast.</p>
+
+  <div class="footer-btns">
+    <button id="open-trophy" class="secondary">🏆 Trophy Rooms</button>
+    <button id="end-game" class="ghost">End Game</button>
+  </div>
+</section>
+
+<!-- ================= TROPHY ================= -->
+<section id="screen-trophy" class="screen">
+  <div class="topbar">
+    <h2>🏆 Trophy Rooms</h2>
+    <button id="trophy-back" class="secondary">Back</button>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="trophy-tabs"></div>
+    <div id="trophy-content"></div>
+  </div>
+  <div class="panel" id="compare-panel">
+    <h3>Lake Records</h3>
+    <div class="stat-grid" id="compare-grid"></div>
+  </div>
+</section>
+
+<!-- ================= GAME OVER ================= -->
+<section id="screen-over" class="screen">
+  <div class="center"><h1>🎣 Nice fishing!</h1></div>
+  <div class="panel">
+    <h3>Final Lake Records</h3>
+    <div class="stat-grid" id="over-grid"></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="over-tabs"></div>
+    <div id="over-content"></div>
+  </div>
+  <div class="center footer-btns">
+    <button id="play-again" class="green">Play Again (keep trophies)</button>
+    <button id="over-reset" class="danger">Clear &amp; Restart</button>
+  </div>
+</section>
+
+<!-- ============ CATCH SEQUENCE MODAL ============ -->
+<div class="seq" id="seq">
+  <div class="seq-card" id="seq-card"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   FISHING — local pass-and-play catch & release game
+   Single-file build. All critical spec rules implemented.
+   ============================================================ */
+
+// ---------- State machine ----------
+const STATE = {
+  SETUP:"SETUP", PLAYING_TURN:"PLAYING_TURN", CHARGING_CAST:"CHARGING_CAST",
+  CASTING:"CASTING", WAITING_FOR_BITE:"WAITING_FOR_BITE", FISH_CAUGHT:"FISH_CAUGHT",
+  PHOTO_SNAP:"PHOTO_SNAP", FISH_DOCTOR:"FISH_DOCTOR", RELEASE:"RELEASE",
+  TROPHY_ROOM:"TROPHY_ROOM", TURN_ENDED:"TURN_ENDED", GAME_OVER:"GAME_OVER"
+};
+
+const LS_KEY = "fishingGame.v1";
+
+const gameState = {
+  players: [],
+  currentPlayerIndex: 0,
+  currentScreen: STATE.SETUP,
+  turnDurationSeconds: 120,
+  timeRemaining: 120,
+  isTurnActive: false,
+  aimAngleDeg: 90,
+  castPower: 0,
+  isCharging: false,
+  lure: { x:null, y:null, isVisible:false },
+  lakePatches: [],
+  allCaughtFish: []
+};
+
+// Tunable catch probabilities (per landed cast)
+const CATCH = { poor:0.01, normal:0.03, good:0.06, excellent:0.08 };
+
+// Fish size model
+const SIZE = { mean:45, sd:20, min:5 };
+
+// ---------- Canvas / geometry ----------
+const canvas = document.getElementById("lake");
+const ctx = canvas.getContext("2d");
+const LAKE = { x:0, y:0, w:canvas.width, h:canvas.height };
+// Cast origin = rod tip, near player's hands at bottom-center
+const origin = { x: LAKE.w/2, y: LAKE.h - 26 };
+const MIN_CAST = 60;             // very low power lands just in front of player
+const MIN_ANGLE = 25, MAX_ANGLE = 155;
+
+// ---------- DOM helpers ----------
+const $ = id => document.getElementById(id);
+const screens = {
+  setup:$("screen-setup"), game:$("screen-game"),
+  trophy:$("screen-trophy"), over:$("screen-over")
+};
+function showScreen(name){
+  Object.values(screens).forEach(s=>s.classList.remove("active"));
+  screens[name].classList.add("active");
+}
+
+/* ============================================================
+   SETUP SCREEN
+   ============================================================ */
+const playerInputsEl = $("player-inputs");
+function renderPlayerInputs(names){
+  playerInputsEl.innerHTML = "";
+  names.forEach((nm,i)=>{
+    const row = document.createElement("div");
+    row.className = "player-input-row";
+    row.innerHTML = `<span class="num">${i+1}</span>
+      <input type="text" maxlength="16" placeholder="Player ${i+1}" value="${nm.replace(/"/g,'&quot;')}">
+      <button class="danger remove-p" data-i="${i}" ${names.length<=1?'disabled':''}>✕</button>`;
+    playerInputsEl.appendChild(row);
+  });
+  updateAddState();
+}
+function currentNameValues(){
+  return [...playerInputsEl.querySelectorAll("input")].map(i=>i.value);
+}
+function updateAddState(){
+  const n = playerInputsEl.querySelectorAll(".player-input-row").length;
+  $("add-player").disabled = n>=6;
+  $("player-count-hint").textContent = `${n} of 6 players`;
+}
+$("add-player").onclick = ()=>{
+  const names = currentNameValues();
+  if(names.length<6){ names.push(""); renderPlayerInputs(names); }
+};
+playerInputsEl.addEventListener("click", e=>{
+  if(e.target.classList.contains("remove-p")){
+    const names = currentNameValues();
+    names.splice(+e.target.dataset.i,1);
+    renderPlayerInputs(names);
+  }
+});
+
+$("start-btn").onclick = startGame;
+$("reset-all").onclick = ()=>{
+  if(confirm("Are you sure you want to clear all trophy rooms and start again?")){
+    localStorage.removeItem(LS_KEY);
+    gameState.players=[]; gameState.allCaughtFish=[];
+    renderPlayerInputs([""]);
+  }
+};
+
+function startGame(){
+  const raw = currentNameValues().map(s=>s.trim()).filter(s=>s.length>0);
+  const names = raw.length ? raw.slice(0,6) : ["Player 1"];
+  gameState.players = names.map((name,i)=>({
+    id:i+1, name, trophyRoom:[], turnsTaken:0, fishCaught:0
+  }));
+  gameState.currentPlayerIndex = 0;
+  gameState.allCaughtFish = [];
+  saveState();
+  beginTurn();
+}
+
+/* ============================================================
+   TURN MANAGEMENT
+   ============================================================ */
+let timerInterval = null;
+function beginTurn(){
+  const p = gameState.players[gameState.currentPlayerIndex];
+  gameState.currentScreen = STATE.PLAYING_TURN;
+  gameState.timeRemaining = gameState.turnDurationSeconds;
+  gameState.isTurnActive = true;
+  gameState.aimAngleDeg = 90;
+  gameState.castPower = 0;
+  gameState.isCharging = false;
+  gameState.lure.isVisible = false;
+  $("turn-player").textContent = p.name;
+  updateTimerDisplay();
+  updatePower();
+  showScreen("game");
+  startTimer();
+  showLakeMsg(`${p.name}, cast away! 🎣`, 1400);
+}
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    if(!gameState.isTurnActive) return;
+    gameState.timeRemaining--;
+    updateTimerDisplay();
+    if(gameState.timeRemaining<=0){
+      clearInterval(timerInterval);
+      timeUp();
+    }
+  },1000);
+}
+function updateTimerDisplay(){
+  const t = Math.max(0,gameState.timeRemaining);
+  const m = Math.floor(t/60), s = t%60;
+  const el = $("timer");
+  el.textContent = `${m}:${s.toString().padStart(2,"0")}`;
+  el.classList.toggle("low", t<=20);
+}
+function timeUp(){
+  gameState.isTurnActive = false;
+  gameState.currentScreen = STATE.TURN_ENDED;
+  const p = gameState.players[gameState.currentPlayerIndex];
+  p.turnsTaken++;
+  saveState();
+  showLakeMsg("⏰ Time's up! No catch this turn.", 1800);
+  setTimeout(nextTurn, 1900);
+}
+function nextTurn(){
+  gameState.currentPlayerIndex =
+    (gameState.currentPlayerIndex + 1) % gameState.players.length;
+  beginTurn();
+}
+
+/* ============================================================
+   LAKE PATCHES
+   ============================================================ */
+function buildPatches(){
+  // type -> quality 0..1; quality affects CATCH CHANCE ONLY.
+  gameState.lakePatches = [
+    {x:0.30*LAKE.w, y:0.30*LAKE.h, radiusX:120, radiusY:70, quality:1.0, type:"excellent"},
+    {x:0.72*LAKE.w, y:0.40*LAKE.h, radiusX:130, radiusY:80, quality:0.85, type:"good"},
+    {x:0.52*LAKE.w, y:0.62*LAKE.h, radiusX:110, radiusY:65, quality:0.8,  type:"good"},
+    {x:0.16*LAKE.w, y:0.62*LAKE.h, radiusX:90,  radiusY:60, quality:0.0,  type:"poor"},
+    {x:0.85*LAKE.w, y:0.72*LAKE.h, radiusX:85,  radiusY:55, quality:0.0,  type:"poor"}
+  ];
+}
+buildPatches();
+
+// Determine spot quality tier at a point
+function spotAt(x,y){
+  let best = null, bestScore = -1;
+  for(const p of gameState.lakePatches){
+    const dx=(x-p.x)/p.radiusX, dy=(y-p.y)/p.radiusY;
+    const d = dx*dx+dy*dy;
+    if(d<=1){
+      // inside patch — pick the "strongest" overlapping patch
+      const score = (p.type==="poor") ? 0.2 : p.quality + (1-d)*0.1;
+      if(score>bestScore){ bestScore=score; best=p; }
+    }
+  }
+  if(best){
+    if(best.type==="poor") return {tier:"poor", quality:0.05};
+    if(best.type==="excellent") return {tier:"excellent", quality:best.quality};
+    return {tier:"good", quality:best.quality};
+  }
+  return {tier:"normal", quality:0.4}; // open water
+}
+function catchChanceFor(tier){
+  if(tier==="excellent") return CATCH.excellent;
+  if(tier==="good") return CATCH.good;
+  if(tier==="poor") return CATCH.poor;
+  return CATCH.normal;
+}
+
+/* ============================================================
+   RENDER LOOP  (lake, patches, ripples, player, rod, lure)
+   ============================================================ */
+let ripples = [];   // {x,y,r,max,alpha}
+let lureAnim = null; // {x,y,tx,ty,t,dur, splashed}
+let t0 = performance.now();
+
+function drawLake(now){
+  const dt = (now - t0)/1000; t0 = now;
+  ctx.clearRect(0,0,LAKE.w,LAKE.h);
+
+  // water base gradient
+  const g = ctx.createLinearGradient(0,0,0,LAKE.h);
+  g.addColorStop(0,"#3a98c8"); g.addColorStop(0.6,"#2e7fb0"); g.addColorStop(1,"#246a96");
+  ctx.fillStyle = g; ctx.fillRect(0,0,LAKE.w,LAKE.h);
+
+  // swirly subtle bands
+  ctx.save();
+  ctx.globalAlpha = 0.07; ctx.strokeStyle="#fff"; ctx.lineWidth=14;
+  const tt = now/1000;
+  for(let i=0;i<6;i++){
+    ctx.beginPath();
+    const yy = 40+i*70;
+    for(let x=0;x<=LAKE.w;x+=20){
+      const y = yy + Math.sin((x/90)+tt*0.6+i)*8;
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // patches
+  for(const p of gameState.lakePatches){
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    const wob = 1 + Math.sin(now/900 + p.x)*0.02;
+    ctx.scale(p.radiusX*wob, p.radiusY*wob);
+    const rg = ctx.createRadialGradient(0,0,0.1,0,0,1);
+    if(p.type==="poor"){
+      rg.addColorStop(0,"rgba(180,225,245,0.55)");
+      rg.addColorStop(1,"rgba(180,225,245,0)");
+    } else {
+      // darker = better
+      const dark = p.type==="excellent" ? 0.62 : 0.5;
+      rg.addColorStop(0,`rgba(12,40,60,${dark})`);
+      rg.addColorStop(1,"rgba(12,40,60,0)");
+    }
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0,0,1,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // little swirl glints inside dark patches
+  ctx.save(); ctx.globalAlpha=0.12; ctx.strokeStyle="#0a2030"; ctx.lineWidth=3;
+  for(const p of gameState.lakePatches){
+    if(p.type==="poor") continue;
+    ctx.beginPath();
+    for(let a=0;a<Math.PI*2.4;a+=0.25){
+      const rr = (a/(Math.PI*2.4))*p.radiusX*0.7;
+      const x=p.x+Math.cos(a+now/1400)*rr, y=p.y+Math.sin(a+now/1400)*rr*0.6;
+      a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // ripples
+  ripples = ripples.filter(r=>r.alpha>0.02);
+  for(const r of ripples){
+    r.r += dt*60; r.alpha *= 0.96;
+    ctx.beginPath(); ctx.strokeStyle=`rgba(255,255,255,${r.alpha})`; ctx.lineWidth=2;
+    ctx.arc(r.x,r.y,r.r,0,Math.PI*2); ctx.stroke();
+  }
+
+  // aim line (faint guide) + rod
+  drawPlayerAndRod(now);
+
+  // lure animation
+  if(lureAnim){
+    lureAnim.t += dt;
+    const k = Math.min(1, lureAnim.t/lureAnim.dur);
+    const ease = k;
+    const lx = lureAnim.x + (lureAnim.tx-lureAnim.x)*ease;
+    // arc: add a parabola hop
+    const arc = Math.sin(k*Math.PI)*60;
+    const ly = lureAnim.y + (lureAnim.ty-lureAnim.y)*ease - arc;
+    // cast line
+    ctx.strokeStyle="rgba(255,255,255,0.7)"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(rodTip.x,rodTip.y); ctx.lineTo(lx,ly); ctx.stroke();
+    // lure
+    ctx.fillStyle="#ff3b3b"; ctx.beginPath(); ctx.arc(lx,ly,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(lx-1,ly-1,1.6,0,Math.PI*2); ctx.fill();
+    if(k>=1 && !lureAnim.splashed){
+      lureAnim.splashed = true;
+      splashAt(lureAnim.tx,lureAnim.ty);
+      onLureLanded(lureAnim.tx,lureAnim.ty);
+      lureAnim = null;
+    }
+  } else if(gameState.lure.isVisible){
+    // resting lure (line + bob) while waiting for bite
+    ctx.strokeStyle="rgba(255,255,255,0.5)"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(rodTip.x,rodTip.y);
+    ctx.lineTo(gameState.lure.x,gameState.lure.y); ctx.stroke();
+    const bob = Math.sin(now/250)*2;
+    ctx.fillStyle="#ff3b3b";
+    ctx.beginPath(); ctx.arc(gameState.lure.x,gameState.lure.y+bob,5,0,Math.PI*2); ctx.fill();
+  }
+
+  requestAnimationFrame(drawLake);
+}
+
+let rodTip = {x:origin.x, y:origin.y};
+function drawPlayerAndRod(now){
+  // player silhouette bottom-center
+  const px = LAKE.w/2, py = LAKE.h;
+  ctx.fillStyle = "#16384a";
+  // body
+  ctx.beginPath();
+  ctx.moveTo(px-26,py); ctx.lineTo(px-18,py-44);
+  ctx.quadraticCurveTo(px-16,py-58, px,py-58);
+  ctx.quadraticCurveTo(px+16,py-58, px+18,py-44);
+  ctx.lineTo(px+26,py); ctx.closePath(); ctx.fill();
+  // head
+  ctx.beginPath(); ctx.arc(px,py-66,12,0,Math.PI*2); ctx.fill();
+  // hat brim
+  ctx.fillRect(px-16,py-72,32,4);
+
+  // rod
+  const ang = gameState.aimAngleDeg*Math.PI/180;
+  const dirx = Math.cos(ang), diry = -Math.sin(ang);
+  const handX = px+6, handY = py-44;
+  const rodLen = 46;
+  rodTip = { x: handX + dirx*rodLen, y: handY + diry*rodLen };
+  ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth=4; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(handX,handY); ctx.lineTo(rodTip.x,rodTip.y); ctx.stroke();
+  ctx.fillStyle="#d9b36b"; ctx.beginPath(); ctx.arc(rodTip.x,rodTip.y,3,0,Math.PI*2); ctx.fill();
+
+  // faint aim guide when charging / aiming and no lure out
+  if(!gameState.lure.isVisible && !lureAnim){
+    const maxD = rayDistanceToBounds(origin.x, origin.y, gameState.aimAngleDeg);
+    const reach = MIN_CAST + (gameState.castPower/100)*(maxD-MIN_CAST);
+    const gx = origin.x + dirx*reach, gy = origin.y + diry*reach;
+    ctx.save();
+    ctx.setLineDash([6,8]); ctx.strokeStyle="rgba(255,255,255,0.35)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(rodTip.x,rodTip.y); ctx.lineTo(gx,gy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle="rgba(255,255,255,0.5)";
+    ctx.beginPath(); ctx.arc(gx,gy,4,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function splashAt(x,y){
+  for(let i=0;i<3;i++) ripples.push({x,y,r:2+i*4,alpha:0.7-i*0.15});
+}
+
+/* ============================================================
+   CAST MATH  — ray/rectangle boundary intersection (spec §9)
+   ============================================================ */
+// Returns distance from (ox,oy) along aim angle to lake boundary.
+function rayDistanceToBounds(ox, oy, angleDeg){
+  const a = angleDeg*Math.PI/180;
+  const dx = Math.cos(a);
+  const dy = -Math.sin(a); // canvas y grows downward
+  let best = Infinity;
+  // top boundary y=0
+  if(dy < 0){ const t=(0-oy)/dy; if(t>0){ const x=ox+dx*t; if(x>=LAKE.x && x<=LAKE.x+LAKE.w) best=Math.min(best,t);} }
+  // bottom boundary y=h (rarely hit, aim clamped upward)
+  if(dy > 0){ const t=(LAKE.h-oy)/dy; if(t>0){ const x=ox+dx*t; if(x>=LAKE.x && x<=LAKE.x+LAKE.w) best=Math.min(best,t);} }
+  // left x=0
+  if(dx < 0){ const t=(0-ox)/dx; if(t>0){ const y=oy+dy*t; if(y>=LAKE.y && y<=LAKE.y+LAKE.h) best=Math.min(best,t);} }
+  // right x=w
+  if(dx > 0){ const t=(LAKE.w-ox)/dx; if(t>0){ const y=oy+dy*t; if(y>=LAKE.y && y<=LAKE.y+LAKE.h) best=Math.min(best,t);} }
+  return isFinite(best)?best:Math.min(LAKE.w,LAKE.h);
+}
+
+function doCast(){
+  if(!gameState.isTurnActive) return;
+  if(lureAnim || gameState.lure.isVisible) return; // already a cast out
+  const angle = gameState.aimAngleDeg;
+  const a = angle*Math.PI/180;
+  const dirx = Math.cos(a), diry = -Math.sin(a);
+  const maxD = rayDistanceToBounds(origin.x, origin.y, angle);
+  const powerNorm = gameState.castPower/100;
+  const actual = MIN_CAST + powerNorm*(maxD - MIN_CAST);
+  let landingX = origin.x + dirx*actual;
+  let landingY = origin.y + diry*actual;
+  // clamp safely inside bounds
+  landingX = Math.max(4, Math.min(LAKE.w-4, landingX));
+  landingY = Math.max(4, Math.min(LAKE.h-4, landingY));
+
+  gameState.currentScreen = STATE.CASTING;
+  gameState.castPower = 0; updatePower();
+
+  lureAnim = { x:rodTip.x, y:rodTip.y, tx:landingX, ty:landingY, t:0,
+               dur: 0.35 + powerNorm*0.5, splashed:false };
+}
+
+function onLureLanded(x,y){
+  gameState.lure.x = x; gameState.lure.y = y; gameState.lure.isVisible = true;
+  gameState.currentScreen = STATE.WAITING_FOR_BITE;
+  const spot = spotAt(x,y);
+  const chance = catchChanceFor(spot.tier);
+  // brief wait for bite
+  setTimeout(()=>{
+    if(!gameState.isTurnActive){ gameState.lure.isVisible=false; return; }
+    const bite = Math.random() < chance;
+    if(bite){
+      catchFish(spot);
+    } else {
+      gameState.lure.isVisible = false;
+      gameState.currentScreen = STATE.PLAYING_TURN;
+      splashAt(x,y);
+      const tips = {excellent:"No bite… but great spot!", good:"No bite… try again!",
+        normal:"No bite…", poor:"Hmm, quiet water here."};
+      showLakeMsg("🌀 "+tips[spot.tier], 1100);
+    }
+  }, 750);
+}
+
+/* ============================================================
+   CONTROLS  (keyboard + touch)
+   ============================================================ */
+const AIM_STEP = 4;
+let chargeRAF = null;
+
+function aim(dir){
+  if(!gameState.isTurnActive || lureAnim || gameState.lure.isVisible) return;
+  gameState.aimAngleDeg = Math.max(MIN_ANGLE, Math.min(MAX_ANGLE, gameState.aimAngleDeg + dir*AIM_STEP));
+}
+function startCharge(){
+  if(!gameState.isTurnActive || lureAnim || gameState.lure.isVisible) return;
+  if(gameState.isCharging) return;
+  gameState.isCharging = true;
+  gameState.currentScreen = STATE.CHARGING_CAST;
+  const start = performance.now();
+  const startPow = gameState.castPower;
+  const FULL_MS = 1200; // ~1.2s to full
+  function step(now){
+    if(!gameState.isCharging) return;
+    const p = Math.min(100, startPow + ((now-start)/FULL_MS)*100);
+    gameState.castPower = p; updatePower();
+    if(p<100) chargeRAF = requestAnimationFrame(step);
+  }
+  chargeRAF = requestAnimationFrame(step);
+}
+function releaseCharge(){
+  if(!gameState.isCharging) return;
+  gameState.isCharging = false;
+  cancelAnimationFrame(chargeRAF);
+  doCast();
+}
+function updatePower(){
+  const p = Math.round(gameState.castPower);
+  $("power-fill").style.width = p+"%";
+  $("power-pct").textContent = p+"%";
+}
+
+// Keyboard
+const pressed = {};
+document.addEventListener("keydown", e=>{
+  if(!screens.game.classList.contains("active")) return;
+  if(["ArrowLeft","ArrowRight","ArrowUp"].includes(e.key)) e.preventDefault();
+  if(e.key==="ArrowLeft") aim(-1);
+  else if(e.key==="ArrowRight") aim(1);
+  else if(e.key==="ArrowUp"){ if(!pressed.up){ pressed.up=true; startCharge(); } }
+});
+document.addEventListener("keyup", e=>{
+  if(e.key==="ArrowUp"){ pressed.up=false; releaseCharge(); }
+});
+
+// continuous aim while holding L/R button (touch/mouse)
+let aimRepeat=null;
+function holdAim(dir){
+  aim(dir);
+  clearInterval(aimRepeat);
+  aimRepeat=setInterval(()=>aim(dir),90);
+}
+function stopAim(){ clearInterval(aimRepeat); }
+
+// Touch / click buttons
+const bindHold=(el,downFn,upFn)=>{
+  el.addEventListener("mousedown",e=>{e.preventDefault();downFn();});
+  el.addEventListener("touchstart",e=>{e.preventDefault();downFn();},{passive:false});
+  el.addEventListener("mouseup",e=>{e.preventDefault();upFn();});
+  el.addEventListener("mouseleave",e=>{upFn();});
+  el.addEventListener("touchend",e=>{e.preventDefault();upFn();});
+  el.addEventListener("touchcancel",e=>{upFn();});
+};
+bindHold($("aim-left"), ()=>holdAim(-1), stopAim);
+bindHold($("aim-right"), ()=>holdAim(1), stopAim);
+bindHold($("cast-btn"), startCharge, releaseCharge);
+
+$("open-trophy").onclick = ()=>openTrophy("game");
+$("end-game").onclick = ()=>{ if(confirm("End the game and view final trophy rooms?")) endGame(); };
+
+function showLakeMsg(txt, ms){
+  const el=$("lake-msg"); el.textContent=txt; el.classList.add("show");
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"), ms||1200);
+}
+
+/* ============================================================
+   FISH GENERATION  (spec §14-19)  — independent traits
+   ============================================================ */
+function randomNormal(mean, sd){
+  let u=0,v=0;
+  while(u===0) u=Math.random();
+  while(v===0) v=Math.random();
+  const z = Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+  return mean + z*sd;
+}
+function generateFishSize(){ return Math.max(SIZE.min, randomNormal(SIZE.mean,SIZE.sd)); }
+
+function generateFishShape(){
+  const r=Math.random();
+  if(r<0.40) return "classic";
+  if(r<0.65) return "chunky";
+  if(r<0.90) return "long";
+  return "fancy";
+}
+function generateFishColor(){
+  const r=Math.random();
+  if(r<0.50) return "turquoise";
+  if(r<0.79) return "red";
+  if(r<0.94) return "black";
+  if(r<0.99) return "gold";
+  return "rainbow";
+}
+const COLOR_RARITY = { turquoise:10, red:20, black:40, gold:75, rainbow:200 };
+const COLOR_TIER = { turquoise:"Common", red:"Uncommon", black:"Rare", gold:"Epic", rainbow:"Legendary" };
+const SHAPE_LABEL = { classic:"Classic", chunky:"Chunky", long:"Long", fancy:"Fancy" };
+const COLOR_LABEL = { turquoise:"Turquoise", red:"Red", black:"Black", gold:"Gold", rainbow:"Rainbow" };
+
+function captionFor(f){
+  if(f.color==="rainbow") return "A once-in-a-lifetime sparkle missile.";
+  if(f.sizeCm>=90) return "Barely fits in the photo.";
+  if(f.sizeCm<=12) return "Small but emotionally enormous.";
+  if(f.color==="gold") return "Looks expensive. Was safely released.";
+  if(f.shape==="chunky") return "Round, proud, and surprisingly fast.";
+  if(f.shape==="long") return "Mostly tail, apparently.";
+  if(f.shape==="fancy") return "Very fancy. Knows it.";
+  return "A perfectly lovely fish.";
+}
+
+function makeFish(spot){
+  const player = gameState.players[gameState.currentPlayerIndex];
+  const shape = generateFishShape();
+  const color = generateFishColor();
+  const sizeCm = +generateFishSize().toFixed(1);
+  const f = {
+    id:"fish_"+Math.random().toString(36).slice(2,9),
+    caughtByPlayerId:player.id, caughtByPlayerName:player.name,
+    caughtAt:new Date().toISOString(),
+    shape, color, sizeCm,
+    spotQualityAtCatch:+spot.quality.toFixed(2),
+    rarityLabel:COLOR_TIER[color],
+    displayName:`${COLOR_LABEL[color]} ${SHAPE_LABEL[shape]} Fish`,
+  };
+  f.caption = captionFor(f);
+  return f;
+}
+
+/* ============================================================
+   FISH SVG RENDERING  (procedural)
+   ============================================================ */
+function colorStops(color){
+  switch(color){
+    case "turquoise": return ["#3fd6c8","#1a9c92"];
+    case "red": return ["#ff6b5e","#d23a30"];
+    case "black": return ["#5a6068","#23272d"];
+    case "gold": return ["#ffe07a","#e0a400"];
+    case "rainbow": return ["rainbow","rainbow"];
+    default: return ["#3fd6c8","#1a9c92"];
+  }
+}
+// Build an SVG fish. baseSize ~ rendered px at mean size. uid for gradient ids.
+function fishSVG(fish, baseSize){
+  const scale = fish.sizeCm / SIZE.mean;           // no upper clamp
+  const px = Math.max(28, baseSize*scale);          // tiny fish still visible
+  const uid = fish.id+"_"+Math.random().toString(36).slice(2,6);
+  const [c1,c2] = colorStops(fish.color);
+  let fill, defs="";
+  if(fish.color==="rainbow"){
+    defs=`<linearGradient id="g${uid}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff5e7e"/><stop offset="0.25" stop-color="#ffd34e"/>
+      <stop offset="0.5" stop-color="#5ee0a0"/><stop offset="0.75" stop-color="#5ec8ff"/>
+      <stop offset="1" stop-color="#b06bff"/></linearGradient>`;
+    fill=`url(#g${uid})`;
+  } else {
+    defs=`<radialGradient id="g${uid}" cx="0.4" cy="0.35" r="0.9">
+      <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient>`;
+    fill=`url(#g${uid})`;
+  }
+  // body geometry by shape (viewBox 100x60, fish faces right)
+  let body, tail, fin, eyeX=70, eyeY=26;
+  switch(fish.shape){
+    case "chunky":
+      body=`<ellipse cx="48" cy="30" rx="36" ry="26" fill="${fill}"/>`;
+      tail=`<path d="M14,30 L-6,10 L2,30 L-6,50 Z" fill="${fill}"/>`;
+      fin=`<path d="M48,8 Q58,-4 66,10 Z" fill="${fill}"/><path d="M44,52 Q52,62 60,52 Z" fill="${fill}"/>`;
+      eyeX=66; eyeY=24; break;
+    case "long":
+      body=`<ellipse cx="52" cy="30" rx="46" ry="13" fill="${fill}"/>`;
+      tail=`<path d="M8,30 L-8,16 L0,30 L-8,44 Z" fill="${fill}"/>`;
+      fin=`<path d="M50,18 Q58,8 66,18 Z" fill="${fill}"/>`;
+      eyeX=82; eyeY=27; break;
+    case "fancy":
+      body=`<ellipse cx="48" cy="30" rx="32" ry="22" fill="${fill}"/>`;
+      tail=`<path d="M18,30 L-8,2 L6,30 L-8,58 Z" fill="${fill}"/>`;
+      fin=`<path d="M46,6 Q56,-10 70,6 Q58,2 46,6 Z" fill="${fill}"/>
+           <path d="M40,52 Q50,68 64,52 Z" fill="${fill}"/>`;
+      eyeX=66; eyeY=22; break;
+    default: // classic
+      body=`<ellipse cx="48" cy="30" rx="38" ry="19" fill="${fill}"/>`;
+      tail=`<path d="M12,30 L-6,12 L2,30 L-6,48 Z" fill="${fill}"/>`;
+      fin=`<path d="M46,12 Q56,2 64,14 Z" fill="${fill}"/><path d="M44,48 Q52,58 60,48 Z" fill="${fill}"/>`;
+      eyeX=72; eyeY=25;
+  }
+  return `<svg width="${px}" height="${px*0.6}" viewBox="0 0 100 60" xmlns="http://www.w3.org/2000/svg">
+    <defs>${defs}</defs>
+    ${tail}${fin}${body}
+    <circle cx="${eyeX}" cy="${eyeY}" r="5" fill="#fff"/>
+    <circle cx="${eyeX+1}" cy="${eyeY}" r="2.4" fill="#16384a"/>
+    ${fish.color!=="black"?`<path d="M30,30 q14,-8 30,0" stroke="rgba(255,255,255,.4)" stroke-width="2" fill="none"/>`:""}
+  </svg>`;
+}
+
+/* ============================================================
+   CATCH SEQUENCE  (spec §20)
+   ============================================================ */
+function catchFish(spot){
+  gameState.isTurnActive = false;          // pause timer
+  gameState.lure.isVisible = false;
+  gameState.currentScreen = STATE.FISH_CAUGHT;
+  const fish = makeFish(spot);
+  const player = gameState.players[gameState.currentPlayerIndex];
+  player.trophyRoom.push(fish);
+  player.fishCaught++;
+  player.turnsTaken++;
+  gameState.allCaughtFish.push(fish);
+  saveState();
+  runCatchSequence(fish);
+}
+
+function runCatchSequence(fish){
+  const seq=$("seq"), card=$("seq-card");
+  seq.classList.add("active");
+  const legendary = fish.color==="rainbow";
+
+  // 1. Bite moment
+  card.innerHTML = `<div class="seq-title">🎣 Something's biting!</div>
+    <div class="seq-sub">Reel it in…</div>`;
+  setTimeout(()=>{
+    // 2 + 3. Reveal + photo snap (with flash)
+    card.innerHTML = `
+      <div class="seq-title">${legendary?"✨ LEGENDARY RAINBOW FISH! ✨":"📸 Photo snapped!"}</div>
+      <div class="fish-card">
+        <div class="photo-frame" id="snap-frame">
+          <div class="flash go" style="border-radius:12px;"></div>
+          ${fishSVG(fish, 120)}
+        </div>
+        <div class="fish-name">${fish.displayName}</div>
+        <div class="fish-meta">${fish.sizeCm} cm · <span class="rarity ${fish.rarityLabel}">${fish.rarityLabel}</span></div>
+        <div class="fish-caption">"${fish.caption}"</div>
+      </div>`;
+    if(legendary) burstSparkles(card);
+    gameState.currentScreen = STATE.PHOTO_SNAP;
+    setTimeout(()=>{
+      // 5. Fish doctor check-up
+      gameState.currentScreen = STATE.FISH_DOCTOR;
+      card.innerHTML = `
+        <div class="seq-title">🩺 Fish Doctor Check-up…</div>
+        <div class="doctor-row">
+          <span>🩹</span>${fishSVG(fish,90)}<span class="heart">💗</span>
+        </div>
+        <div class="seq-sub" id="doc-step">Giving a gentle check-up…</div>`;
+      setTimeout(()=>{ const d=$("doc-step"); if(d) d.textContent="All patched up! ➕💚"; }, 900);
+      setTimeout(()=>{
+        // 6. Release
+        gameState.currentScreen = STATE.RELEASE;
+        card.innerHTML = `
+          <div class="seq-title">🌊 Released healthy!</div>
+          <div class="photo-frame" style="background:linear-gradient(160deg,#bfe9fb,#7cc7ec); height:140px;">
+            <div class="release-fish" id="rel-fish">${fishSVG(fish,80)}</div>
+          </div>
+          <div class="seq-sub">Swimming home, happy and well. Next turn!</div>`;
+        requestAnimationFrame(()=>{
+          const rf=$("rel-fish");
+          if(rf){ rf.style.transform="translateX(160px) scale(.4)"; rf.style.opacity="0"; }
+        });
+        setTimeout(()=>{
+          seq.classList.remove("active");
+          gameState.currentScreen = STATE.TURN_ENDED;
+          nextTurn();
+        }, 1700);
+      }, 1900);
+    }, legendary?2400:1700);
+  }, 1100);
+}
+
+function burstSparkles(container){
+  const emojis=["✨","🌈","⭐","💫","🎉"];
+  for(let i=0;i<18;i++){
+    const s=document.createElement("div");
+    s.className="sparkle"; s.textContent=emojis[i%emojis.length];
+    s.style.left=(10+Math.random()*80)+"%";
+    s.style.top=(20+Math.random()*50)+"%";
+    s.style.animationDelay=(Math.random()*0.5)+"s";
+    container.appendChild(s);
+    setTimeout(()=>s.remove(),1700);
+  }
+}
+
+/* ============================================================
+   TROPHY ROOMS  (spec §21-22)
+   ============================================================ */
+let trophyReturnTo = "game";
+function openTrophy(returnTo){
+  trophyReturnTo = returnTo;
+  gameState.currentScreen = STATE.TROPHY_ROOM;
+  renderTrophy("trophy-tabs","trophy-content");
+  renderRecords("compare-grid");
+  showScreen("trophy");
+}
+$("trophy-back").onclick = ()=>{
+  if(trophyReturnTo==="game"){ showScreen("game"); gameState.currentScreen=STATE.PLAYING_TURN; }
+  else showScreen(trophyReturnTo);
+};
+
+let activeTab = 0;
+function renderTrophy(tabsId, contentId){
+  const tabs=$(tabsId), content=$(contentId);
+  tabs.innerHTML="";
+  gameState.players.forEach((p,i)=>{
+    const b=document.createElement("button");
+    b.className = "secondary"+(i===activeTab?" active":"");
+    b.textContent = `${p.name} (${p.fishCaught})`;
+    b.onclick=()=>{ activeTab=i; renderTrophy(tabsId,contentId); };
+    tabs.appendChild(b);
+  });
+  if(activeTab>=gameState.players.length) activeTab=0;
+  const p = gameState.players[activeTab];
+  if(!p){ content.innerHTML="<p class='muted'>No players.</p>"; return; }
+  if(p.trophyRoom.length===0){
+    content.innerHTML=`<p class="muted center">${p.name} hasn't caught a fish yet. The lake awaits! 🎣</p>`;
+    return;
+  }
+  const grid=document.createElement("div"); grid.className="trophy-grid";
+  // newest first
+  [...p.trophyRoom].reverse().forEach(f=>grid.appendChild(fishCard(f)));
+  content.innerHTML=""; content.appendChild(grid);
+}
+
+function fishCard(f){
+  const d=document.createElement("div");
+  d.className="fish-card";
+  d.innerHTML=`
+    <div class="photo-frame">${fishSVG(f,110)}</div>
+    <div class="fish-name">${f.displayName}</div>
+    <div class="fish-meta">${f.sizeCm} cm</div>
+    <div class="fish-meta"><span class="rarity ${f.rarityLabel}">${f.rarityLabel}</span></div>
+    <div class="fish-caption">"${f.caption}"</div>
+    <div class="muted" style="margin-top:4px;font-size:.75rem;">by ${f.caughtByPlayerName}</div>`;
+  return d;
+}
+
+function renderRecords(gridId){
+  const grid=$(gridId);
+  const all=gameState.allCaughtFish;
+  if(all.length===0){ grid.innerHTML=`<div class="stat" style="grid-column:1/-1;">No fish caught yet — get casting!</div>`; return; }
+  const biggest = all.reduce((a,b)=>b.sizeCm>a.sizeCm?b:a);
+  const rarest = all.reduce((a,b)=>COLOR_RARITY[b.color]>COLOR_RARITY[a.color]?b:a);
+  const rainbow = all.filter(f=>f.color==="rainbow");
+  let html="";
+  html+=`<div class="stat">🏆 Biggest fish<b>${biggest.sizeCm} cm</b>${biggest.displayName}<br><span class="muted">${biggest.caughtByPlayerName}</span></div>`;
+  html+=`<div class="stat">💎 Rarest catch<b>${COLOR_LABEL[rarest.color]}</b>${rarest.displayName}<br><span class="muted">${rarest.caughtByPlayerName}</span></div>`;
+  // per player totals + their biggest
+  gameState.players.forEach(p=>{
+    const big = p.trophyRoom.length? p.trophyRoom.reduce((a,b)=>b.sizeCm>a.sizeCm?b:a):null;
+    html+=`<div class="stat">🎣 ${p.name}<b>${p.fishCaught} fish</b>${big?`Best: ${big.sizeCm} cm ${COLOR_LABEL[big.color]}`:"No catches yet"}</div>`;
+  });
+  if(rainbow.length){
+    html+=`<div class="stat" style="grid-column:1/-1;background:linear-gradient(90deg,#ffe8f0,#e8f7ff);">🌈 Legendary Rainbow Fish!<b>${rainbow.length} caught</b>${rainbow.map(f=>f.caughtByPlayerName).join(", ")}</div>`;
+  }
+  grid.innerHTML=html;
+}
+
+/* ============================================================
+   GAME OVER
+   ============================================================ */
+function endGame(){
+  clearInterval(timerInterval);
+  gameState.isTurnActive=false;
+  gameState.currentScreen = STATE.GAME_OVER;
+  activeTab=0;
+  renderRecords("over-grid");
+  renderTrophy("over-tabs","over-content");
+  saveState();
+  showScreen("over");
+}
+$("play-again").onclick = ()=>{
+  // keep trophies, restart from first player
+  gameState.currentPlayerIndex=0;
+  beginTurn();
+};
+$("over-reset").onclick = ()=>{
+  if(confirm("Are you sure you want to clear all trophy rooms and start again?")){
+    localStorage.removeItem(LS_KEY);
+    gameState.players=[]; gameState.allCaughtFish=[];
+    renderPlayerInputs([""]);
+    showScreen("setup");
+  }
+};
+
+/* ============================================================
+   LOCAL STORAGE
+   ============================================================ */
+function saveState(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      players:gameState.players,
+      currentPlayerIndex:gameState.currentPlayerIndex,
+      allCaughtFish:gameState.allCaughtFish
+    }));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init(){
+  const saved = loadState();
+  if(saved && saved.players && saved.players.length){
+    gameState.players = saved.players;
+    gameState.allCaughtFish = saved.allCaughtFish||[];
+    // pre-fill names so a returning player keeps trophies
+    renderPlayerInputs(gameState.players.map(p=>p.name));
+  } else {
+    renderPlayerInputs([""]);
+  }
+  requestAnimationFrame(drawLake);
+}
+init();
+</script>
+</body>
+</html>
